@@ -23,6 +23,10 @@ const CaptainHome = () => {
     const { captain } = useContext(CaptainDataContext)
 
     useEffect(() => {
+        if (!captain?._id) {
+            return
+        }
+
         socket.emit('join', {
             userId: captain._id,
             userType: 'captain'
@@ -45,27 +49,30 @@ const CaptainHome = () => {
         const locationInterval = setInterval(updateLocation, 10000)
         updateLocation()
 
-        // return () => clearInterval(locationInterval)
-    }, [])
+        return () => clearInterval(locationInterval)
+    }, [ captain, socket ])
 
-    socket.on('new-ride', (data) => {
+    useEffect(() => {
+        const handleNewRide = (data) => {
+            setRide(data)
+            setRidePopupPanel(true)
+        }
 
-        setRide(data)
-        setRidePopupPanel(true)
+        socket.on('new-ride', handleNewRide)
 
-    })
+        return () => {
+            socket.off('new-ride', handleNewRide)
+        }
+    }, [ socket ])
 
     async function confirmRide() {
 
         const response = await axios.post(`${import.meta.env.VITE_BASE_URL}/rides/confirm`, {
 
             rideId: ride._id,
-            captainId: captain._id,
-
-
         }, {
             headers: {
-                Authorization: `Bearer ${localStorage.getItem('token')}`
+                Authorization: `Bearer ${localStorage.getItem('captain-token')}`
             }
         })
 
@@ -103,7 +110,7 @@ const CaptainHome = () => {
         <div className='h-screen'>
             <div className='fixed p-6 top-0 flex items-center justify-between w-screen'>
                 <img className='w-16' src="https://upload.wikimedia.org/wikipedia/commons/c/cc/Uber_logo_2018.png" alt="" />
-                <Link to='/captain-home' className=' h-10 w-10 bg-white flex items-center justify-center rounded-full'>
+                <Link to='/captain/logout' className=' h-10 w-10 bg-white flex items-center justify-center rounded-full'>
                     <i className="text-lg font-medium ri-logout-box-r-line"></i>
                 </Link>
             </div>

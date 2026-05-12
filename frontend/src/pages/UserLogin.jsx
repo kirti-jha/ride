@@ -27,7 +27,7 @@ const UserLogin = () => {
     if (response.status === 200) {
       const data = response.data
       setUser(data.user)
-      localStorage.setItem('token', data.token)
+      localStorage.setItem('user-token', data.token)
       navigate('/home')
     }
 
@@ -44,6 +44,9 @@ const UserLogin = () => {
         <form onSubmit={(e) => {
           submitHandler(e)
         }}>
+          <div className='mb-5 rounded-xl bg-blue-50 p-3 text-sm text-blue-900'>
+            Demo rider login: demo.user@chalo.app / password123
+          </div>
           <h3 className='text-lg font-medium mb-2'>What's your email</h3>
           <input
             required

@@ -1,7 +1,9 @@
 const userModel = require('../models/user.model');
 const userService = require('../services/user.service');
 const { validationResult } = require('express-validator');
-const blackListTokenModel = require('../models/blackListToken.model');
+const blacklistTokenModel = require('../models/blacklistToken.model');
+const { isDemoMode } = require('../config/runtime');
+const demoStore = require('../store/demo-store');
 
 module.exports.registerUser = async (req, res, next) => {
 
@@ -12,7 +14,9 @@ module.exports.registerUser = async (req, res, next) => {
 
     const { fullname, email, password } = req.body;
 
-    const isUserAlready = await userModel.findOne({ email });
+    const isUserAlready = isDemoMode()
+        ? await demoStore.findUserByEmail(email)
+        : await userModel.findOne({ email });
 
     if (isUserAlready) {
         return res.status(400).json({ message: 'User already exist' });
@@ -27,9 +31,14 @@ module.exports.registerUser = async (req, res, next) => {
         password: hashedPassword
     });
 
-    const token = user.generateAuthToken();
+    const token = isDemoMode()
+        ? demoStore.generateAuthToken(user)
+        : user.generateAuthToken();
 
-    res.status(201).json({ token, user });
+    res.status(201).json({
+        token,
+        user: isDemoMode() ? demoStore.sanitizeAuthEntity(user) : user
+    });
 
 
 }
@@ -43,23 +52,32 @@ module.exports.loginUser = async (req, res, next) => {
 
     const { email, password } = req.body;
 
-    const user = await userModel.findOne({ email }).select('+password');
+    const user = isDemoMode()
+        ? await demoStore.findUserByEmail(email)
+        : await userModel.findOne({ email }).select('+password');
 
     if (!user) {
         return res.status(401).json({ message: 'Invalid email or password' });
     }
 
-    const isMatch = await user.comparePassword(password);
+    const isMatch = isDemoMode()
+        ? await demoStore.comparePassword(password, user.password)
+        : await user.comparePassword(password);
 
     if (!isMatch) {
         return res.status(401).json({ message: 'Invalid email or password' });
     }
 
-    const token = user.generateAuthToken();
+    const token = isDemoMode()
+        ? demoStore.generateAuthToken(user)
+        : user.generateAuthToken();
 
     res.cookie('token', token);
 
-    res.status(200).json({ token, user });
+    res.status(200).json({
+        token,
+        user: isDemoMode() ? demoStore.sanitizeAuthEntity(user) : user
+    });
 }
 
 module.exports.getUserProfile = async (req, res, next) => {
@@ -70,9 +88,17 @@ module.exports.getUserProfile = async (req, res, next) => {
 
 module.exports.logoutUser = async (req, res, next) => {
     res.clearCookie('token');
-    const token = req.cookies.token || req.headers.authorization.split(' ')[ 1 ];
+    const token = req.cookies.token || req.headers.authorization?.split(' ')[ 1 ];
 
-    await blackListTokenModel.create({ token });
+    if (!token) {
+        return res.status(400).json({ message: 'Token is required' });
+    }
+
+    if (isDemoMode()) {
+        await demoStore.addBlacklistedToken(token);
+    } else {
+        await blacklistTokenModel.create({ token });
+    }
 
     res.status(200).json({ message: 'Logged out' });
 

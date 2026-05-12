@@ -41,22 +41,33 @@ const Home = () => {
     const { user } = useContext(UserDataContext)
 
     useEffect(() => {
+        if (!user?._id) {
+            return
+        }
+
         socket.emit("join", { userType: "user", userId: user._id })
-    }, [ user ])
+    }, [ socket, user ])
 
-    socket.on('ride-confirmed', ride => {
+    useEffect(() => {
+        const handleRideConfirmed = (rideData) => {
+            setVehicleFound(false)
+            setWaitingForDriver(true)
+            setRide(rideData)
+        }
 
+        const handleRideStarted = (rideData) => {
+            setWaitingForDriver(false)
+            navigate('/riding', { state: { ride: rideData } })
+        }
 
-        setVehicleFound(false)
-        setWaitingForDriver(true)
-        setRide(ride)
-    })
+        socket.on('ride-confirmed', handleRideConfirmed)
+        socket.on('ride-started', handleRideStarted)
 
-    socket.on('ride-started', ride => {
-        console.log("ride")
-        setWaitingForDriver(false)
-        navigate('/riding', { state: { ride } }) // Updated navigate to include ride data
-    })
+        return () => {
+            socket.off('ride-confirmed', handleRideConfirmed)
+            socket.off('ride-started', handleRideStarted)
+        }
+    }, [ navigate, socket ])
 
 
     const handlePickupChange = async (e) => {
@@ -65,7 +76,7 @@ const Home = () => {
             const response = await axios.get(`${import.meta.env.VITE_BASE_URL}/maps/get-suggestions`, {
                 params: { input: e.target.value },
                 headers: {
-                    Authorization: `Bearer ${localStorage.getItem('token')}`
+                    Authorization: `Bearer ${localStorage.getItem('user-token')}`
                 }
 
             })
@@ -81,7 +92,7 @@ const Home = () => {
             const response = await axios.get(`${import.meta.env.VITE_BASE_URL}/maps/get-suggestions`, {
                 params: { input: e.target.value },
                 headers: {
-                    Authorization: `Bearer ${localStorage.getItem('token')}`
+                    Authorization: `Bearer ${localStorage.getItem('user-token')}`
                 }
             })
             setDestinationSuggestions(response.data)
@@ -173,7 +184,7 @@ const Home = () => {
         const response = await axios.get(`${import.meta.env.VITE_BASE_URL}/rides/get-fare`, {
             params: { pickup, destination },
             headers: {
-                Authorization: `Bearer ${localStorage.getItem('token')}`
+                Authorization: `Bearer ${localStorage.getItem('user-token')}`
             }
         })
 
@@ -190,7 +201,7 @@ const Home = () => {
             vehicleType
         }, {
             headers: {
-                Authorization: `Bearer ${localStorage.getItem('token')}`
+                Authorization: `Bearer ${localStorage.getItem('user-token')}`
             }
         })
 

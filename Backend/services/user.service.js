@@ -1,4 +1,6 @@
 const userModel = require('../models/user.model');
+const { isDemoMode } = require('../config/runtime');
+const demoStore = require('../store/demo-store');
 
 
 module.exports.createUser = async ({
@@ -7,14 +9,18 @@ module.exports.createUser = async ({
     if (!firstname || !email || !password) {
         throw new Error('All fields are required');
     }
-    const user = userModel.create({
+    const payload = {
         fullname: {
             firstname,
             lastname
         },
         email,
         password
-    })
+    };
+
+    const user = isDemoMode()
+        ? await demoStore.createUser(payload)
+        : await userModel.create(payload);
 
     return user;
 }

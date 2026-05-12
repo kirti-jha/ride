@@ -1,6 +1,8 @@
 const socketIo = require('socket.io');
 const userModel = require('./models/user.model');
 const captainModel = require('./models/captain.model');
+const { isDemoMode } = require('./config/runtime');
+const demoStore = require('./store/demo-store');
 
 let io;
 
@@ -20,9 +22,23 @@ function initializeSocket(server) {
             const { userId, userType } = data;
 
             if (userType === 'user') {
-                await userModel.findByIdAndUpdate(userId, { socketId: socket.id });
+                if (isDemoMode()) {
+                    await demoStore.updateUser(userId, { socketId: socket.id });
+                } else {
+                    await userModel.findByIdAndUpdate(userId, { socketId: socket.id });
+                }
             } else if (userType === 'captain') {
-                await captainModel.findByIdAndUpdate(userId, { socketId: socket.id });
+                if (isDemoMode()) {
+                    await demoStore.updateCaptain(userId, {
+                        socketId: socket.id,
+                        status: 'active'
+                    });
+                } else {
+                    await captainModel.findByIdAndUpdate(userId, {
+                        socketId: socket.id,
+                        status: 'active'
+                    });
+                }
             }
         });
 
@@ -34,12 +50,21 @@ function initializeSocket(server) {
                 return socket.emit('error', { message: 'Invalid location data' });
             }
 
-            await captainModel.findByIdAndUpdate(userId, {
-                location: {
-                    ltd: location.ltd,
-                    lng: location.lng
-                }
-            });
+            if (isDemoMode()) {
+                await demoStore.updateCaptain(userId, {
+                    location: {
+                        ltd: location.ltd,
+                        lng: location.lng
+                    }
+                });
+            } else {
+                await captainModel.findByIdAndUpdate(userId, {
+                    location: {
+                        ltd: location.ltd,
+                        lng: location.lng
+                    }
+                });
+            }
         });
 
         socket.on('disconnect', () => {

@@ -3,6 +3,8 @@ const { validationResult } = require('express-validator');
 const mapService = require('../services/maps.service');
 const { sendMessageToSocketId } = require('../socket');
 const rideModel = require('../models/ride.model');
+const { isDemoMode } = require('../config/runtime');
+const demoStore = require('../store/demo-store');
 
 
 module.exports.createRide = async (req, res) => {
@@ -11,7 +13,7 @@ module.exports.createRide = async (req, res) => {
         return res.status(400).json({ errors: errors.array() });
     }
 
-    const { userId, pickup, destination, vehicleType } = req.body;
+    const { pickup, destination, vehicleType } = req.body;
 
     try {
         const ride = await rideService.createRide({ user: req.user._id, pickup, destination, vehicleType });
@@ -23,18 +25,20 @@ module.exports.createRide = async (req, res) => {
 
         const captainsInRadius = await mapService.getCaptainsInTheRadius(pickupCoordinates.ltd, pickupCoordinates.lng, 2);
 
-        ride.otp = ""
+        const rideWithUser = isDemoMode()
+            ? await demoStore.populateRide(ride)
+            : await rideModel.findOne({ _id: ride._id }).populate('user');
+        const rideForCaptains = isDemoMode()
+            ? { ...rideWithUser }
+            : rideWithUser.toObject();
+        rideForCaptains.otp = '';
 
-        const rideWithUser = await rideModel.findOne({ _id: ride._id }).populate('user');
-
-        captainsInRadius.map(captain => {
-
+        captainsInRadius.forEach((captain) => {
             sendMessageToSocketId(captain.socketId, {
                 event: 'new-ride',
-                data: rideWithUser
-            })
-
-        })
+                data: rideForCaptains
+            });
+        });
 
     } catch (err) {
 
@@ -129,5 +133,5 @@ module.exports.endRide = async (req, res) => {
         return res.status(200).json(ride);
     } catch (err) {
         return res.status(500).json({ message: err.message });
-    } s
+    }
 }

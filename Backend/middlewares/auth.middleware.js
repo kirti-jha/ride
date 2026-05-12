@@ -1,8 +1,9 @@
 const userModel = require('../models/user.model');
-const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
-const blackListTokenModel = require('../models/blackListToken.model');
+const blacklistTokenModel = require('../models/blacklistToken.model');
 const captainModel = require('../models/captain.model');
+const { isDemoMode } = require('../config/runtime');
+const demoStore = require('../store/demo-store');
 
 
 module.exports.authUser = async (req, res, next) => {
@@ -13,7 +14,9 @@ module.exports.authUser = async (req, res, next) => {
     }
 
 
-    const isBlacklisted = await blackListTokenModel.findOne({ token: token });
+    const isBlacklisted = isDemoMode()
+        ? await demoStore.isBlacklisted(token)
+        : await blacklistTokenModel.findOne({ token: token });
 
     if (isBlacklisted) {
         return res.status(401).json({ message: 'Unauthorized' });
@@ -22,9 +25,15 @@ module.exports.authUser = async (req, res, next) => {
     try {
 
         const decoded = jwt.verify(token, process.env.JWT_SECRET);
-        const user = await userModel.findById(decoded._id)
+        const user = isDemoMode()
+            ? await demoStore.findUserById(decoded._id)
+            : await userModel.findById(decoded._id);
 
-        req.user = user;
+        if (!user) {
+            return res.status(401).json({ message: 'Unauthorized' });
+        }
+
+        req.user = isDemoMode() ? demoStore.sanitizeAuthEntity(user) : user;
 
         return next();
 
@@ -41,7 +50,9 @@ module.exports.authCaptain = async (req, res, next) => {
         return res.status(401).json({ message: 'Unauthorized' });
     }
 
-    const isBlacklisted = await blackListTokenModel.findOne({ token: token });
+    const isBlacklisted = isDemoMode()
+        ? await demoStore.isBlacklisted(token)
+        : await blacklistTokenModel.findOne({ token: token });
 
 
 
@@ -51,8 +62,15 @@ module.exports.authCaptain = async (req, res, next) => {
 
     try {
         const decoded = jwt.verify(token, process.env.JWT_SECRET);
-        const captain = await captainModel.findById(decoded._id)
-        req.captain = captain;
+        const captain = isDemoMode()
+            ? await demoStore.findCaptainById(decoded._id)
+            : await captainModel.findById(decoded._id);
+
+        if (!captain) {
+            return res.status(401).json({ message: 'Unauthorized' });
+        }
+
+        req.captain = isDemoMode() ? demoStore.sanitizeAuthEntity(captain) : captain;
 
         return next()
     } catch (err) {

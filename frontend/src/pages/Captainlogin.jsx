@@ -27,7 +27,7 @@ const Captainlogin = () => {
       const data = response.data
 
       setCaptain(data.captain)
-      localStorage.setItem('token', data.token)
+      localStorage.setItem('captain-token', data.token)
       navigate('/captain-home')
 
     }
@@ -43,6 +43,9 @@ const Captainlogin = () => {
         <form onSubmit={(e) => {
           submitHandler(e)
         }}>
+          <div className='mb-5 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900'>
+            Demo captain login: demo.captain@chalo.app / password123
+          </div>
           <h3 className='text-lg font-medium mb-2'>What's your email</h3>
           <input
             required

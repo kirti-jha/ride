@@ -6,7 +6,7 @@ import axios from 'axios'
 const UserProtectWrapper = ({
     children
 }) => {
-    const token = localStorage.getItem('token')
+    const token = localStorage.getItem('user-token')
     const navigate = useNavigate()
     const { user, setUser } = useContext(UserDataContext)
     const [ isLoading, setIsLoading ] = useState(true)
@@ -14,6 +14,7 @@ const UserProtectWrapper = ({
     useEffect(() => {
         if (!token) {
             navigate('/login')
+            return
         }
 
         axios.get(`${import.meta.env.VITE_BASE_URL}/users/profile`, {
@@ -26,12 +27,11 @@ const UserProtectWrapper = ({
                 setIsLoading(false)
             }
         })
-            .catch(err => {
-                console.log(err)
-                localStorage.removeItem('token')
+            .catch(() => {
+                localStorage.removeItem('user-token')
                 navigate('/login')
             })
-    }, [ token ])
+    }, [ navigate, setUser, token ])
 
     if (isLoading) {
         return (

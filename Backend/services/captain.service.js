@@ -1,4 +1,6 @@
 const captainModel = require('../models/captain.model');
+const { isDemoMode } = require('../config/runtime');
+const demoStore = require('../store/demo-store');
 
 
 module.exports.createCaptain = async ({
@@ -7,7 +9,7 @@ module.exports.createCaptain = async ({
     if (!firstname || !email || !password || !color || !plate || !capacity || !vehicleType) {
         throw new Error('All fields are required');
     }
-    const captain = captainModel.create({
+    const payload = {
         fullname: {
             firstname,
             lastname
@@ -20,7 +22,11 @@ module.exports.createCaptain = async ({
             capacity,
             vehicleType
         }
-    })
+    };
+
+    const captain = isDemoMode()
+        ? await demoStore.createCaptain(payload)
+        : await captainModel.create(payload);
 
     return captain;
 }

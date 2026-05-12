@@ -11,9 +11,17 @@ const Riding = () => {
     const { socket } = useContext(SocketContext)
     const navigate = useNavigate()
 
-    socket.on("ride-ended", () => {
-        navigate('/home')
-    })
+    useEffect(() => {
+        const handleRideEnded = () => {
+            navigate('/home')
+        }
+
+        socket.on("ride-ended", handleRideEnded)
+
+        return () => {
+            socket.off("ride-ended", handleRideEnded)
+        }
+    }, [ navigate, socket ])
 
 
     return (
